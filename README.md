@@ -162,14 +162,15 @@ az deployment group validate --resource-group <application-resource-group> --tem
 az deployment group what-if --resource-group <application-resource-group> --template-file .\infra\main.bicep --parameters .\infra\main.local.bicepparam
 ```
 
-The application workflow uses the same GitHub OIDC identity and deploys pushes
-to `main` only to the `staging` slot.
+The application workflow uses the same GitHub OIDC identity and deploys only
+`main` to the `staging` slot, whether triggered by a push or manually. The
+`staging` GitHub environment is also restricted to the `main` branch.
 
 Before the first apply, confirm that the shared plan supports Linux .NET 10 Functions and has at least one free deployment slot. The central Key Vault must use Azure RBAC, and the deployment identity must be allowed to create secret-scoped role assignments there. The application resource group and all external dependencies must already exist.
 
 ## Webhook deployment
 
-The Function App uses one deployment slot named `staging`. Pull requests only build and test the webhook. A push to `main`, or a manual workflow run, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
+The Function App uses one deployment slot named `staging`. Pull requests only build and test the webhook. A push to `main`, or a manual workflow run on `main`, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
 
 `StravaEventTrigger` is disabled in staging and enabled in production using the slot-sticky `AzureWebJobs.StravaEventTrigger.Disabled` setting. The staging HTTP webhook still writes to the production queue, so use only a GET handshake for staging validation. During a slot swap, App Service temporarily applies the production setting to staging while warming it up, so the staging trigger can consume production messages before the swap completes. If simultaneous processing is unacceptable, disable the production trigger before the swap and re-enable it after the swap.
 
