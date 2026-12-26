@@ -114,7 +114,11 @@ deployment uses the `staging` GitHub environment, so configure both subjects:
 Copy the client ID returned by the first command into
 `AzureDeploymentClientId` in `config.ps1`. The identity must also be able to
 read the shared resources in the central resource group and create role
-assignments for the four application-specific Key Vault secrets.
+assignments for the four application-specific Key Vault secrets. The existing
+deployment identity has `Contributor` on the central resource group and
+conditional `User Access Administrator` on each of those four secrets, limited
+to assigning or removing the `Key Vault Secrets User` role. These role
+assignments are managed separately from `setup.ps1`.
 
 Run the setup helper in preview mode first:
 
@@ -143,11 +147,13 @@ Before the first apply, confirm that the shared plan supports Linux .NET 10 Func
 
 The Function App uses one deployment slot named `staging`. Pull requests only build and test the webhook. A push to `main`, or a manual workflow run, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
 
+`StravaEventTrigger` is disabled in staging and enabled in production using the slot-sticky `AzureWebJobs.StravaEventTrigger.Disabled` setting. The staging HTTP webhook still writes to the production queue, so use only a GET handshake for staging validation. During a slot swap, App Service temporarily applies the production setting to staging while warming it up, so the staging trigger can consume production messages before the swap completes. If simultaneous processing is unacceptable, disable the production trigger before the swap and re-enable it after the swap.
+
 Before the workflow can deploy, run `.\setup.ps1 -GitHub` to configure the GitHub Actions OIDC identity and non-secret `BERGFEST_DEPLOYMENT_CONFIG`. The app uses the settings provisioned by Bicep, including:
 
 - `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated`
 - a .NET 10-compatible runtime
 - the application settings documented above
 
-Validate the staged `/api/GetVersion` and `/api/StravaWebhook` endpoints plus one queue event before swapping or promoting the release.
+Validate the staged `/api/GetVersion` and `/api/StravaWebhook` GET endpoints before swapping. Validate a queue event after promotion.
 

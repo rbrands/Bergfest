@@ -101,8 +101,11 @@ come from the live resource inventory and the published Azure service limits.
 
 The signed-in deployer has Owner at subscription scope and Key Vault Secrets
 Officer on the target vault. The GitHub OIDC service principal has Contributor
-and User Access Administrator on both the existing central resource group and
-the existing `rg-bergfest` resource group.
+on both resource groups and User Access Administrator on `rg-bergfest`.
+On the central Key Vault, it has conditional User Access Administrator
+assignments on the four Bergfest secrets only. The conditions allow assigning
+or removing only the `Key Vault Secrets User` role. Infrastructure deployment
+with these narrowed assignments has not yet been verified.
 
 ## 7. Execution Checklist
 

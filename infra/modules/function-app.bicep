@@ -81,6 +81,8 @@ var siteConfig = {
   use32BitWorkerProcess: false
 }
 
+var queueTriggerDisabledSetting = 'AzureWebJobs.StravaEventTrigger.Disabled'
+
 module site 'br/public:avm/res/web/site:0.24.1' = {
   name: 'bergfest-webhook-site'
   params: {
@@ -108,7 +110,15 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
     configs: [
       {
         name: 'appsettings'
-        properties: commonSettings
+        properties: union(commonSettings, { '${queueTriggerDisabledSetting}': 'false' })
+      }
+      {
+        name: 'slotConfigNames'
+        properties: {
+          appSettingNames: [
+            queueTriggerDisabledSetting
+          ]
+        }
       }
     ]
     slots: [
@@ -124,7 +134,7 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
         configs: [
           {
             name: 'appsettings'
-            properties: commonSettings
+            properties: union(commonSettings, { '${queueTriggerDisabledSetting}': 'true' })
           }
         ]
         tags: union(tags, { environment: 'staging' })
