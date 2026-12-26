@@ -79,6 +79,8 @@ public class BackendConfigurationTests
     [Theory]
     [InlineData(null, "container", "COSMOS_DB_DATABASE")]
     [InlineData("database", null, "COSMOS_DB_CONTAINER")]
+    [InlineData("", "container", "COSMOS_DB_DATABASE")]
+    [InlineData("database", "", "COSMOS_DB_CONTAINER")]
     public async Task CosmosQuery_ReportsMissingConfiguration(string? database, string? container, string missingSetting)
     {
         var configuration = CreateConfiguration(new Dictionary<string, string?>
@@ -92,6 +94,19 @@ public class BackendConfigurationTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => repository.GetItems());
 
         Assert.Contains(missingSetting, exception.Message);
+    }
+
+    [Fact]
+    public void CosmosSettings_RejectEmptyValuesAssignedAfterConstruction()
+    {
+        var repository = new CosmosDBRepository<Article>(CreateConfiguration(), null!);
+        repository.CosmosDbDatabase = "";
+        repository.CosmosDbContainer = "";
+
+        Assert.Contains("COSMOS_DB_DATABASE", Assert.Throws<InvalidOperationException>(
+            () => repository.CosmosDbDatabase).Message);
+        Assert.Contains("COSMOS_DB_CONTAINER", Assert.Throws<InvalidOperationException>(
+            () => repository.CosmosDbContainer).Message);
     }
 
     [Theory]

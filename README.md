@@ -198,6 +198,19 @@ Run the setup helper in preview mode first:
 
 `-KeyVault` writes the four Bergfest-specific runtime secrets. `-Bicep` creates ignored `infra/main.local.bicepparam`. `-GitHub` writes the Actions OIDC identifiers and a non-secret deployment configuration. `-Secrets` optionally writes the same runtime configuration to local .NET user secrets.
 
+To enable Static Web App preview deployments from Dependabot pull requests,
+add the Static Web App deployment token as `StaticWebAppDeploymentToken` in
+the ignored `config.ps1`, then run:
+
+```powershell
+.\setup.ps1 -Dependabot -WhatIf
+.\setup.ps1 -Dependabot
+```
+
+This grants Dependabot workflows access to the deployment token. The preview
+uses the configured production data, so enable this only if that access is
+acceptable. `-Dependabot` is deliberately not included in `-All`.
+
 The **Bergfest infrastructure** workflow is manual and must run from `main`.
 Its default run only validates and previews Bicep. With `apply=true`, the apply
 job waits after the preview for a required reviewer of the `infrastructure`

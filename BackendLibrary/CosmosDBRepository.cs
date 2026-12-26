@@ -28,12 +28,16 @@ namespace BackendLibrary
         }
         public string CosmosDbDatabase
         {
-            get => _cosmosDbDatabase ?? throw new InvalidOperationException("Missing config COSMOS_DB_DATABASE.");
+            get => String.IsNullOrEmpty(_cosmosDbDatabase)
+                ? throw new InvalidOperationException("Missing config COSMOS_DB_DATABASE.")
+                : _cosmosDbDatabase;
             set => _cosmosDbDatabase = value;
         }
         public string CosmosDbContainer
         {
-            get => _cosmosDbContainer ?? throw new InvalidOperationException("Missing config COSMOS_DB_CONTAINER.");
+            get => String.IsNullOrEmpty(_cosmosDbContainer)
+                ? throw new InvalidOperationException("Missing config COSMOS_DB_CONTAINER.")
+                : _cosmosDbContainer;
             set => _cosmosDbContainer = value;
         }
         public async Task<T> CreateItem(T item)

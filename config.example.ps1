@@ -24,4 +24,5 @@ $config = @{
     SecretNamePrefix                        = 'bergfest-webhook'
     GitHubRepository                        = 'rbrands/Bergfest'
     AzureDeploymentClientId                 = '__GITHUB_OIDC_DEPLOYMENT_CLIENT_ID__'
+    StaticWebAppDeploymentToken             = '__STATIC_WEB_APP_DEPLOYMENT_TOKEN__'
 }
