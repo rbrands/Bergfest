@@ -87,7 +87,7 @@ jobs:
           include-hidden-files: true
 
       - name: Download function package for verification
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: bergfest-webhook-staging
           path: ${{ runner.temp }}/function-package-check
@@ -128,7 +128,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download function package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: bergfest-webhook-staging
           path: function-package
