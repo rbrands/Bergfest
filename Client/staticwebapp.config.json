@@ -154,6 +154,6 @@
         "exclude": [ "/images/*.{png,jpg,gif}", "/css/*" ]
       },
       "platform": {
-        "apiRuntime": "dotnet:6.0"
+        "apiRuntime": "dotnet-isolated:10.0"
       }
 }

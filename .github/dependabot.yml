@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /Api
+      - /Api.Tests
+      - /BackendLibrary
+      - /Bergfest-Webhook
+      - /Bergfest-Webhook.Tests
+      - /Client
+      - /Shared
+    schedule:
+      interval: weekly
+    # Keep regular NuGet updates within the current major version.
+    # Security updates may still require a major version.
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+    groups:
+      shared-dependencies:
+        patterns:
+          - "*"
+        group-by: dependency-name
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

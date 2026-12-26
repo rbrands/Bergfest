@@ -20,7 +20,11 @@ The following diagram shows the overall architecture:
 
 ## Webhook development
 
-`Bergfest-Webhook` runs on .NET 10 with the Azure Functions isolated worker model. It still references `BackendLibrary` and `Shared` at their existing target frameworks so the webhook can be upgraded independently from the rest of the application.
+The Blazor client, `BackendLibrary`, and both Azure Functions APIs target .NET 10. The APIs use the Azure Functions isolated worker model. `Shared` targets .NET Standard 2.0.
+
+The Functions SDK generates a separate `WorkerExtensions` project targeting .NET 8 for the Functions host. Its target framework is controlled by the SDK and is independent of the .NET 10 application worker; do not override it.
+
+For local Static Web App development, copy `Api/local.settings.example.json` to `Api/local.settings.json`, configure the application settings listed below, and use Azure Functions Core Tools v4 with `FUNCTIONS_WORKER_RUNTIME` set to `dotnet-isolated`. The Static Web Apps workflow publishes the client and API with the .NET 10 SDK before deploying them.
 
 Use the .NET 10 SDK to build and test the webhook:
 
@@ -193,6 +197,19 @@ Run the setup helper in preview mode first:
 ```
 
 `-KeyVault` writes the four Bergfest-specific runtime secrets. `-Bicep` creates ignored `infra/main.local.bicepparam`. `-GitHub` writes the Actions OIDC identifiers and a non-secret deployment configuration. `-Secrets` optionally writes the same runtime configuration to local .NET user secrets.
+
+To enable Static Web App preview deployments from Dependabot pull requests,
+add the Static Web App deployment token as `StaticWebAppDeploymentToken` in
+the ignored `config.ps1`, then run:
+
+```powershell
+.\setup.ps1 -Dependabot -WhatIf
+.\setup.ps1 -Dependabot
+```
+
+This grants Dependabot workflows access to the deployment token. The preview
+uses the configured production data, so enable this only if that access is
+acceptable. `-Dependabot` is deliberately not included in `-All`.
 
 The **Bergfest infrastructure** workflow is manual and must run from `main`.
 Its default run only validates and previews Bicep. With `apply=true`, the apply

@@ -4,6 +4,7 @@ param(
     [switch]$KeyVault,
     [switch]$Bicep,
     [switch]$GitHub,
+    [switch]$Dependabot,
     [switch]$All
 )
 
@@ -22,8 +23,8 @@ if ($config -isnot [System.Collections.IDictionary]) {
 if ($All) {
     $Secrets = $KeyVault = $Bicep = $GitHub = $true
 }
-if (-not ($Secrets -or $KeyVault -or $Bicep -or $GitHub)) {
-    throw 'Select -Secrets, -KeyVault, -Bicep, -GitHub, or -All.'
+if (-not ($Secrets -or $KeyVault -or $Bicep -or $GitHub -or $Dependabot)) {
+    throw 'Select -Secrets, -KeyVault, -Bicep, -GitHub, -Dependabot, or -All.'
 }
 
 $infraKeys = @(
@@ -69,6 +70,9 @@ if ($Bicep -or $GitHub) {
 if ($GitHub) {
     $required += @('GitHubRepository', 'AzureDeploymentClientId')
 }
+if ($Dependabot) {
+    $required += @('GitHubRepository', 'StaticWebAppDeploymentToken')
+}
 foreach ($key in ($required | Select-Object -Unique)) {
     $value = if ($config.Contains($key)) { [string]$config[$key] } else { '' }
     if ([string]::IsNullOrWhiteSpace($value) -or
@@ -85,7 +89,7 @@ foreach ($key in @('SubscriptionId', 'TenantId', 'AzureDeploymentClientId')) {
         }
     }
 }
-if ($GitHub -and [string]$config.GitHubRepository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+if (($GitHub -or $Dependabot) -and [string]$config.GitHubRepository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
     throw 'GitHubRepository must be owner/repository.'
 }
 if (($Bicep -or $GitHub) -and [string]$config.SecretNamePrefix -notmatch '^[a-z0-9][a-z0-9-]*[a-z0-9]$') {
@@ -160,7 +164,7 @@ if ($Secrets -and -not (Test-Path -LiteralPath $projectPath -PathType Leaf)) {
 foreach ($tool in @(
     @{ Selected = $Secrets; Name = 'dotnet' },
     @{ Selected = $KeyVault; Name = 'az' },
-    @{ Selected = $GitHub; Name = 'gh' }
+    @{ Selected = ($GitHub -or $Dependabot); Name = 'gh' }
 )) {
     if ($tool.Selected -and -not (Get-Command $tool.Name -ErrorAction SilentlyContinue)) {
         throw "Required command not found: $($tool.Name)"
@@ -178,7 +182,7 @@ if (-not $WhatIfPreference) {
             throw 'Key Vault does not belong to the configured subscription and central resource group.'
         }
     }
-    if ($GitHub) {
+    if ($GitHub -or $Dependabot) {
         $repository = Invoke-ReadJsonCommand 'GitHub target validation' 'gh' @(
             'repo', 'view', $config.GitHubRepository, '--json', 'nameWithOwner'
         )
@@ -273,4 +277,11 @@ if ($GitHub -and $PSCmdlet.ShouldProcess("repository $($config.GitHubRepository)
             'secret', 'set', $entry.Key, '--repo', $config.GitHubRepository, '--app', 'actions'
         )
     }
+}
+
+if ($Dependabot -and $PSCmdlet.ShouldProcess("repository $($config.GitHubRepository)", 'Allow Dependabot preview deployments')) {
+    Invoke-InputCommand 'Setting Dependabot Static Web App deployment secret' ([string]$config.StaticWebAppDeploymentToken) 'gh' @(
+        'secret', 'set', 'AZURE_STATIC_WEB_APPS_API_TOKEN_CALM_SEA_07C127C03',
+        '--repo', $config.GitHubRepository, '--app', 'dependabot'
+    )
 }

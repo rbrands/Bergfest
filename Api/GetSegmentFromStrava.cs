@@ -1,13 +1,11 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Azure.WebJobs;
-using Microsoft.Azure.WebJobs.Extensions.Http;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
 using BlazorApp.Shared;
-using System.Web.Http;
 using Flurl.Http.Configuration;
 using Flurl.Http;
 using BackendLibrary;
@@ -38,7 +36,7 @@ namespace BlazorApp.Api
             _stravaRepository = stravaRepository;
         }
 
-        [FunctionName(nameof(GetSegmentFromStrava))]
+        [Function(nameof(GetSegmentFromStrava))]
         public async Task<IActionResult> Run(
             [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "GetSegmentFromStrava/{segmentId}")] HttpRequest req, ulong segmentId)
         {
