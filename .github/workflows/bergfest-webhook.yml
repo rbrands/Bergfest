@@ -23,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: bergfest-webhook-${{ github.ref }}
@@ -69,6 +68,9 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     environment: staging
     env:
       BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
