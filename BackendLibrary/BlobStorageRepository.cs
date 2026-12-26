@@ -102,7 +102,7 @@ namespace BackendLibrary
 
         private static string RequireSetting(string? value, string name)
         {
-            return value ?? throw new InvalidOperationException($"Missing config {name}.");
+            return String.IsNullOrEmpty(value) ? throw new InvalidOperationException($"Missing config {name}.") : value;
         }
     }
 }
