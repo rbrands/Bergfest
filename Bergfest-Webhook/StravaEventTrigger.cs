@@ -44,7 +44,7 @@ namespace Bergfest_Webhook
         }
 
         [Function("StravaEventTrigger")]
-        public async Task Run([QueueTrigger("%STRAVA_EVENT_QUEUE%", Connection = "AzureWebJobsStorage")]string myQueueItem)
+        public async Task Run([QueueTrigger("%STRAVA_EVENT_QUEUE%", Connection = "STRAVA_EVENT_QUEUE_ACCOUNT")]string myQueueItem)
         {
             try
             {

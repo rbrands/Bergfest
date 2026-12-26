@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Bergfest_Webhook.Utils;
+using BlazorApp.Api;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
@@ -50,6 +51,22 @@ public class StravaWebhookTests
     }
 
     [Fact]
+    public async Task VersionEndpointReturnsVersion()
+    {
+        var method = typeof(GetVersion).GetMethod(nameof(GetVersion.Run));
+        Assert.NotNull(method);
+        Assert.Equal("GetVersion", Assert.Single(method.GetCustomAttributes<FunctionAttribute>()).Name);
+        var parameter = Assert.Single(method.GetParameters());
+        var trigger = Assert.Single(parameter.GetCustomAttributes<HttpTriggerAttribute>());
+        Assert.Equal(AuthorizationLevel.Anonymous, trigger.AuthLevel);
+        Assert.Equal(["get"], Assert.IsType<string[]>(trigger.Methods));
+
+        var result = await new GetVersion(NullLogger<GetVersion>.Instance).Run(new DefaultHttpContext().Request);
+
+        Assert.Equal(Constants.VERSION, Assert.IsType<OkObjectResult>(result).Value);
+    }
+
+    [Fact]
     public void QueueTriggerRetainsQueueContract()
     {
         var method = typeof(StravaEventTrigger).GetMethod(nameof(StravaEventTrigger.Run));
@@ -60,7 +77,7 @@ public class StravaWebhookTests
 
         var trigger = Assert.Single(method.GetParameters()[0].GetCustomAttributes<QueueTriggerAttribute>());
         Assert.Equal("%STRAVA_EVENT_QUEUE%", trigger.QueueName);
-        Assert.Equal("AzureWebJobsStorage", trigger.Connection);
+        Assert.Equal("STRAVA_EVENT_QUEUE_ACCOUNT", trigger.Connection);
     }
 
     [Fact]

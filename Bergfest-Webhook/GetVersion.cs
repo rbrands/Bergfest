@@ -9,16 +9,21 @@ using Bergfest_Webhook.Utils;
 
 namespace BlazorApp.Api
 {
-    public static class GetVersion
+    public class GetVersion
     {
         const string functionsVersion = Constants.VERSION;
+        private readonly ILogger<GetVersion> _logger;
+
+        public GetVersion(ILogger<GetVersion> logger)
+        {
+            _logger = logger;
+        }
 
         [Function("GetVersion")]
-        public static async Task<IActionResult> Run(
-            [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = null)] HttpRequest req,
-            ILogger log)
+        public async Task<IActionResult> Run(
+            [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = null)] HttpRequest req)
         {
-            log.LogInformation("C# HTTP trigger function processed a request.");
+            _logger.LogInformation("C# HTTP trigger function processed a request.");
 
             string name = req.Query["name"];
 
