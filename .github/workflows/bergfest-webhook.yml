@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET ${{ env.DOTNET_VERSION }}
         uses: actions/setup-dotnet@v6
@@ -125,7 +125,7 @@ jobs:
       BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download function package
         uses: actions/download-artifact@v8
