@@ -55,13 +55,52 @@ jobs:
           --configuration Release
           --output "${{ github.workspace }}/function-package"
 
+      - name: Check published files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -e function-package/local.settings.json ]]; then
+            echo "::error::Local settings must not be included in the deployment package."
+            exit 1
+          fi
+          unexpected=$(find function-package -mindepth 1 -name '.*' \
+            ! -path 'function-package/.azurefunctions' \
+            ! -path 'function-package/.azurefunctions/*' -print -quit)
+          if [[ -n "$unexpected" ]]; then
+            echo "::error::Unexpected hidden file or directory in the deployment package: $unexpected"
+            exit 1
+          fi
+
       - name: Upload function package
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: bergfest-webhook-staging
           path: function-package
           if-no-files-found: error
+          include-hidden-files: true
+
+      - name: Download function package for verification
+        uses: actions/download-artifact@v4
+        with:
+          name: bergfest-webhook-staging
+          path: ${{ runner.temp }}/function-package-check
+
+      - name: Verify function package
+        shell: bash
+        env:
+          PACKAGE_PATH: ${{ runner.temp }}/function-package-check
+        run: |
+          set -euo pipefail
+          for file in host.json worker.config.json functions.metadata \
+            .azurefunctions/Microsoft.Azure.Functions.Worker.Extensions.dll; do
+            if [[ ! -s "$PACKAGE_PATH/$file" ]]; then
+              echo "::error::Missing or empty deployment package file: $file"
+              exit 1
+            fi
+          done
+          jq -e '([.[].name] | index("GetVersion") != null)
+            and ([.[].name] | index("StravaWebhook") != null)
+            and ([.[].name] | index("StravaEventTrigger") != null)' "$PACKAGE_PATH/functions.metadata" > /dev/null
 
   deploy-staging:
     name: Deploy staging slot

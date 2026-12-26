@@ -170,7 +170,7 @@ Before the first apply, confirm that the shared plan supports Linux .NET 10 Func
 
 ## Webhook deployment
 
-The Function App uses one deployment slot named `staging`. Pull requests only build and test the webhook. A push to `main`, or a manual workflow run on `main`, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
+The Function App uses one deployment slot named `staging`. Pull requests build and test the webhook and verify the uploaded package. A push to `main`, or a manual workflow run on `main`, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
 
 `StravaEventTrigger` is disabled in staging and enabled in production using the slot-sticky `AzureWebJobs.StravaEventTrigger.Disabled` setting. The staging HTTP webhook still writes to the production queue, so use only a GET handshake for staging validation. During a slot swap, App Service temporarily applies the production setting to staging while warming it up, so the staging trigger can consume production messages before the swap completes. If simultaneous processing is unacceptable, disable the production trigger before the swap and re-enable it after the swap.
 
