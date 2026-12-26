@@ -10,6 +10,7 @@ on:
       - 'Api.Tests/**'
       - 'Shared/**'
       - 'BackendLibrary/**'
+      - '.github/scripts/smoke-static-web-app.mjs'
       - '.github/workflows/azure-static-web-apps-calm-sea-07c127c03.yml'
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -21,6 +22,7 @@ on:
       - 'Api.Tests/**'
       - 'Shared/**'
       - 'BackendLibrary/**'
+      - '.github/scripts/smoke-static-web-app.mjs'
       - '.github/workflows/azure-static-web-apps-calm-sea-07c127c03.yml'
 
 jobs:
@@ -41,6 +43,21 @@ jobs:
         run: |
           dotnet publish Client/Client.csproj -c Release -o artifacts/swa/client
           dotnet publish Api/Api.csproj -c Release -o artifacts/swa/api
+      - name: Verify published artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s artifacts/swa/client/wwwroot/index.html
+          test -s artifacts/swa/client/wwwroot/_framework/blazor.webassembly.js
+          test -s artifacts/swa/client/wwwroot/Client.styles.css
+          test -s artifacts/swa/client/wwwroot/_content/Blazored.Modal/Blazored.Modal.bundle.scp.css
+          test -s artifacts/swa/client/wwwroot/_content/Blazored.Modal/BlazoredModal.razor.js
+          test -s artifacts/swa/api/host.json
+          test ! -e artifacts/swa/api/local.settings.json
+          jq -e '.platform.apiRuntime == "dotnet-isolated:10.0"' artifacts/swa/client/wwwroot/staticwebapp.config.json > /dev/null
+          jq -e '.runtimeOptions.tfm == "net10.0"' artifacts/swa/api/Api.runtimeconfig.json > /dev/null
+          jq -e '.description.language == "dotnet-isolated"' artifacts/swa/api/worker.config.json > /dev/null
+          jq -e '[.[] | select(.name == "GetSegment" and .language == "dotnet-isolated") | .bindings[] | select(.type == "httpTrigger" and .route == "GetSegment/{segmentId}" and (.methods | index("get") != null))] | length == 1' artifacts/swa/api/functions.metadata > /dev/null
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
@@ -56,6 +73,11 @@ jobs:
           skip_app_build: true
           skip_api_build: true
           ###### End of Repository/Build Configurations ######
+      - name: Smoke test preview deployment
+        if: github.event_name == 'pull_request'
+        env:
+          SWA_URL: ${{ steps.builddeploy.outputs.static_web_app_url }}
+        run: node .github/scripts/smoke-static-web-app.mjs
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
