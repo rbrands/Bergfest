@@ -18,9 +18,9 @@ namespace BackendLibrary
     public class BlobStorageRepository
     {
         private IConfiguration _config;
-        private string _storageAccountName;
-        private string _storageAccountKey;
-        private string _storageUri;
+        private string? _storageAccountName;
+        private string? _storageAccountKey;
+        private string? _storageUri;
         private string _container;
 
         public BlobStorageRepository(IConfiguration config)
@@ -49,10 +49,12 @@ namespace BackendLibrary
             sas.SetPermissions(BlobAccountSasPermissions.Create | BlobAccountSasPermissions.Write);
 
             // Create credentials to sign SAS
-            StorageSharedKeyCredential credential = new StorageSharedKeyCredential(_storageAccountName, _storageAccountKey);
+            StorageSharedKeyCredential credential = new StorageSharedKeyCredential(
+                RequireSetting(_storageAccountName, "BLOB_ACCOUNT"),
+                RequireSetting(_storageAccountKey, "BLOB_KEY"));
 
             // Build Blob Uri including SAS
-            BlobUriBuilder blobUri = new BlobUriBuilder(new Uri(_storageUri));
+            BlobUriBuilder blobUri = new BlobUriBuilder(new Uri(RequireSetting(_storageUri, "BLOB_URI")));
             blobUri.BlobContainerName = _container;
             blobUri.BlobName = blobName;
             string publicLink = blobUri.ToUri().ToString();
@@ -78,7 +80,9 @@ namespace BackendLibrary
 
         public async Task SetBlobMetadata(Uri blobUri, IDictionary<string, string> metadata)
         {
-            StorageSharedKeyCredential credential = new StorageSharedKeyCredential(_storageAccountName, _storageAccountKey);
+            StorageSharedKeyCredential credential = new StorageSharedKeyCredential(
+                RequireSetting(_storageAccountName, "BLOB_ACCOUNT"),
+                RequireSetting(_storageAccountKey, "BLOB_KEY"));
             BlobClient blobClient = new BlobClient(blobUri, credential);
             await blobClient.SetMetadataAsync(metadata);
         }
@@ -90,10 +94,15 @@ namespace BackendLibrary
 
         public Uri GetUriOfFile(string folder, string name)
         {
-            BlobUriBuilder blobUri = new BlobUriBuilder(new Uri(_storageUri));
+            BlobUriBuilder blobUri = new BlobUriBuilder(new Uri(RequireSetting(_storageUri, "BLOB_URI")));
             blobUri.BlobContainerName = _container;
             blobUri.BlobName = $"{folder}/{name}";
             return blobUri.ToUri();
+        }
+
+        private static string RequireSetting(string? value, string name)
+        {
+            return value ?? throw new InvalidOperationException($"Missing config {name}.");
         }
     }
 }

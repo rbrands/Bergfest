@@ -10,8 +10,8 @@ namespace BackendLibrary
     {
         private IConfiguration _config;
         private CosmosClient _cosmosClient;
-        string _cosmosDbDatabase;
-        string _cosmosDbContainer;
+        string? _cosmosDbDatabase;
+        string? _cosmosDbContainer;
         const int MAX_PATCH_OPERATIONS = 10;
 
         /// <summary>
@@ -28,12 +28,12 @@ namespace BackendLibrary
         }
         public string CosmosDbDatabase
         {
-            get => _cosmosDbDatabase;
+            get => _cosmosDbDatabase ?? throw new InvalidOperationException("Missing config COSMOS_DB_DATABASE.");
             set => _cosmosDbDatabase = value;
         }
         public string CosmosDbContainer
         {
-            get => _cosmosDbContainer;
+            get => _cosmosDbContainer ?? throw new InvalidOperationException("Missing config COSMOS_DB_CONTAINER.");
             set => _cosmosDbContainer = value;
         }
         public async Task<T> CreateItem(T item)
@@ -43,14 +43,14 @@ namespace BackendLibrary
                 throw new ArgumentNullException("item");
             }
             item.SetUniqueKey();
-            return await _cosmosClient.GetDatabase(_cosmosDbDatabase)
-                                      .GetContainer(_cosmosDbContainer)
+            return await _cosmosClient.GetDatabase(CosmosDbDatabase)
+                                      .GetContainer(CosmosDbContainer)
                                       .CreateItemAsync<T>(item, new PartitionKey(item.PartitionKey));
         }
         public async Task DeleteItemAsync(string id)
         {
-            await _cosmosClient.GetDatabase(_cosmosDbDatabase)
-                               .GetContainer(_cosmosDbContainer)
+            await _cosmosClient.GetDatabase(CosmosDbDatabase)
+                               .GetContainer(CosmosDbContainer)
                                .DeleteItemAsync<T>(id, new PartitionKey(typeof(T).Name));
         }
         public async Task DeleteItemByKeyAsync(string key)
@@ -60,8 +60,8 @@ namespace BackendLibrary
                 throw new ApplicationException("Missing item key.");
             }
             string id = typeof(T).Name + "-" + key;
-            await _cosmosClient.GetDatabase(_cosmosDbDatabase)
-                               .GetContainer(_cosmosDbContainer)
+            await _cosmosClient.GetDatabase(CosmosDbDatabase)
+                               .GetContainer(CosmosDbContainer)
                                .DeleteItemAsync<T>(id, new PartitionKey(typeof(T).Name));
         }
 
@@ -82,8 +82,8 @@ namespace BackendLibrary
                 {
                     throw new ApplicationException("Missing config COSMOS_DB_CONTAINER");
                 }
-                ItemResponse<T> item = await _cosmosClient.GetDatabase(_cosmosDbDatabase)
-                                                          .GetContainer(_cosmosDbContainer)
+                ItemResponse<T> item = await _cosmosClient.GetDatabase(CosmosDbDatabase)
+                                                          .GetContainer(CosmosDbContainer)
                                                           .ReadItemAsync<T>(id, partitionKey);
 
                 return item.Resource;
@@ -110,7 +110,7 @@ namespace BackendLibrary
         }
         public async Task<IList<T>> GetItems(Expression<Func<T, bool>> predicate, int maxItemCount = -1)
         {
-            Container container = _cosmosClient.GetDatabase(_cosmosDbDatabase).GetContainer(_cosmosDbContainer);
+            Container container = _cosmosClient.GetDatabase(CosmosDbDatabase).GetContainer(CosmosDbContainer);
             PartitionKey partitionKey = new PartitionKey(typeof(T).Name);
 
             FeedIterator<T> itemIterator = container.GetItemLinqQueryable<T>(true, null, new QueryRequestOptions { MaxItemCount = maxItemCount, PartitionKey = partitionKey })
@@ -131,7 +131,7 @@ namespace BackendLibrary
         /// <returns></returns>
         public async Task<T?> GetFirstItemOrDefault(Expression<Func<T, bool>> predicate)
         {
-            Container container = _cosmosClient.GetDatabase(_cosmosDbDatabase).GetContainer(_cosmosDbContainer);
+            Container container = _cosmosClient.GetDatabase(CosmosDbDatabase).GetContainer(CosmosDbContainer);
             PartitionKey partitionKey = new PartitionKey(typeof(T).Name);
 
             FeedIterator<T> itemIterator = container.GetItemLinqQueryable<T>(true, null, new QueryRequestOptions { MaxItemCount = 1, PartitionKey = partitionKey })
@@ -148,7 +148,7 @@ namespace BackendLibrary
         }
         public async Task<IList<T>> GetItems()
         {
-            Container container = _cosmosClient.GetDatabase(_cosmosDbDatabase).GetContainer(_cosmosDbContainer);
+            Container container = _cosmosClient.GetDatabase(CosmosDbDatabase).GetContainer(CosmosDbContainer);
             PartitionKey partitionKey = new PartitionKey(typeof(T).Name);
 
             FeedIterator<T> itemIterator = container.GetItemLinqQueryable<T>(true, null, new QueryRequestOptions { PartitionKey = partitionKey })
@@ -164,7 +164,7 @@ namespace BackendLibrary
 
         public async Task<T> UpsertItem(T item)
         {
-            Container container = _cosmosClient.GetDatabase(_cosmosDbDatabase).GetContainer(_cosmosDbContainer);
+            Container container = _cosmosClient.GetDatabase(CosmosDbDatabase).GetContainer(CosmosDbContainer);
             PartitionKey partitionKey = new PartitionKey(typeof(T).Name);
 
             if (null == item)
@@ -181,7 +181,7 @@ namespace BackendLibrary
         }
         public async Task<T> PatchItem(string id, IReadOnlyList<PatchOperation> patchOperations, string? timestamp = null)
         {
-            Container container = _cosmosClient.GetDatabase(_cosmosDbDatabase).GetContainer(_cosmosDbContainer);
+            Container container = _cosmosClient.GetDatabase(CosmosDbDatabase).GetContainer(CosmosDbContainer);
             PartitionKey partitionKey = new PartitionKey(typeof(T).Name);
 
             if (String.IsNullOrEmpty(id))

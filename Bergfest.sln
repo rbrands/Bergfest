@@ -21,6 +21,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "BackendLibrary", "BackendLi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bergfest-Webhook.Tests", "Bergfest-Webhook.Tests\Bergfest-Webhook.Tests.csproj", "{FC8BBF65-F613-419B-B8B2-C725470DE14C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Api.Tests", "Api.Tests\Api.Tests.csproj", "{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -103,6 +105,18 @@ Global
 		{FC8BBF65-F613-419B-B8B2-C725470DE14C}.Release|x64.Build.0 = Release|Any CPU
 		{FC8BBF65-F613-419B-B8B2-C725470DE14C}.Release|x86.ActiveCfg = Release|Any CPU
 		{FC8BBF65-F613-419B-B8B2-C725470DE14C}.Release|x86.Build.0 = Release|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Debug|x64.Build.0 = Debug|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Debug|x86.Build.0 = Debug|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Release|x64.ActiveCfg = Release|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Release|x64.Build.0 = Release|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Release|x86.ActiveCfg = Release|Any CPU
+		{947276A2-C352-4EE2-B6A1-D0AF89EACDE3}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

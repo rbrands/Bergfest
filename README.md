@@ -20,7 +20,11 @@ The following diagram shows the overall architecture:
 
 ## Webhook development
 
-`Bergfest-Webhook` runs on .NET 10 with the Azure Functions isolated worker model. It still references `BackendLibrary` and `Shared` at their existing target frameworks so the webhook can be upgraded independently from the rest of the application.
+The Blazor client, `BackendLibrary`, and both Azure Functions APIs target .NET 10. The APIs use the Azure Functions isolated worker model. `Shared` targets .NET Standard 2.0.
+
+The Functions SDK generates a separate `WorkerExtensions` project targeting .NET 8 for the Functions host. Its target framework is controlled by the SDK and is independent of the .NET 10 application worker; do not override it.
+
+For local Static Web App development, copy `Api/local.settings.example.json` to `Api/local.settings.json`, configure the application settings listed below, and use Azure Functions Core Tools v4 with `FUNCTIONS_WORKER_RUNTIME` set to `dotnet-isolated`. The Static Web Apps workflow publishes the client and API with the .NET 10 SDK before deploying them.
 
 Use the .NET 10 SDK to build and test the webhook:
 

@@ -30,8 +30,8 @@ namespace BackendLibrary
         {
             _config = config;
             _logger = logger;
-            string connectionString = _config["STRAVA_EVENT_QUEUE_ACCOUNT"];
-            string _queueName = _config["STRAVA_EVENT_QUEUE"];
+            string? connectionString = _config["STRAVA_EVENT_QUEUE_ACCOUNT"];
+            string? _queueName = _config["STRAVA_EVENT_QUEUE"];
             if (String.IsNullOrEmpty(connectionString))
             {
                 throw new Exception("Config value STRAVA_EVENT_QUEUE_ACCOUNT not found.");

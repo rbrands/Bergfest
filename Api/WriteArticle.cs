@@ -2,13 +2,11 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Azure.WebJobs;
-using Microsoft.Azure.WebJobs.Extensions.Http;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using BlazorApp.Shared;
-using System.Web.Http;
 using BackendLibrary;
 
 namespace BlazorApp.Api
@@ -28,7 +26,7 @@ namespace BlazorApp.Api
         /// <summary>
         /// Writes user contact details to the database. 
         /// </summary>
-        [FunctionName("WriteArticle")]
+        [Function("WriteArticle")]
         public async Task<IActionResult> Run(
             [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "WriteArticle")] HttpRequest req
             )
