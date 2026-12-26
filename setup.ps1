@@ -201,11 +201,9 @@ if ($Secrets -and $PSCmdlet.ShouldProcess('Bergfest-Webhook user secrets', 'Merg
         STRAVA_EVENT_QUEUE_ACCOUNT = $config.StravaEventQueueStorageConnectionString
         STRAVA_SUBSCRIPTION_ID = $config.StravaSubscriptionId
     }
-    foreach ($entry in $values.GetEnumerator()) {
-        Invoke-QuietCommand "Setting webhook user secret $($entry.Key)" 'dotnet' @(
-            'user-secrets', 'set', '--project', $projectPath, $entry.Key, [string]$entry.Value
-        )
-    }
+    Invoke-InputCommand 'Setting webhook user secrets' ($values | ConvertTo-Json -Compress) 'dotnet' @(
+        'user-secrets', 'set', '--project', $projectPath
+    )
 }
 
 if ($KeyVault -and $PSCmdlet.ShouldProcess("vault $($config.KeyVaultName)", 'Set Bergfest runtime secrets')) {
