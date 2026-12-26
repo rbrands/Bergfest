@@ -6,7 +6,7 @@
     "playwright_test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.25.1"
+    "@playwright/test": "^1.66.1"
   },
   "dependencies": {
     "sirv-cli": "^2.0.2"
