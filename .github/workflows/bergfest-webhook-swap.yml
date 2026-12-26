@@ -1,0 +1,74 @@
+name: Bergfest Webhook production swap
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type SWAP to promote staging to production'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate swap request
+    runs-on: ubuntu-latest
+    env:
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - name: Require main and explicit confirmation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != 'refs/heads/main' || "$CONFIRMATION" != 'SWAP' ]]; then
+            echo "::error::Run this workflow from main and type SWAP to confirm."
+            exit 1
+          fi
+
+  swap:
+    name: Promote staging to production
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: bergfest-webhook-operations
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.BERGFEST_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.BERGFEST_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read deployment target
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          resource_group=$(jq -er '.appResourceGroupName | strings | select(length > 0)' <<< "$BERGFEST_DEPLOYMENT_CONFIG")
+          function_app=$(jq -er '.functionAppName | strings | select(length > 0)' <<< "$BERGFEST_DEPLOYMENT_CONFIG")
+          if [[ ! "$resource_group" =~ ^[a-zA-Z0-9._\(\)-]+$ || ! "$function_app" =~ ^[a-zA-Z0-9-]+$ ]]; then
+            echo "::error::Invalid resource group or function app name."
+            exit 1
+          fi
+          echo "resource-group=$resource_group" >> "$GITHUB_OUTPUT"
+          echo "function-app=$function_app" >> "$GITHUB_OUTPUT"
+
+      - name: Verify and swap slots
+        shell: bash
+        env:
+          AZURE_RESOURCE_GROUP: ${{ steps.target.outputs.resource-group }}
+          AZURE_FUNCTIONAPP_NAME: ${{ steps.target.outputs.function-app }}
+        run: bash .github/scripts/swap-webhook-slot.sh

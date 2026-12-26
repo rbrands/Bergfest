@@ -10,6 +10,8 @@ on:
       - 'BackendLibrary/**'
       - 'Shared/**'
       - '.github/workflows/bergfest-webhook.yml'
+      - '.github/workflows/bergfest-webhook-swap.yml'
+      - '.github/scripts/**'
   pull_request:
     branches:
       - main
@@ -19,6 +21,8 @@ on:
       - 'BackendLibrary/**'
       - 'Shared/**'
       - '.github/workflows/bergfest-webhook.yml'
+      - '.github/workflows/bergfest-webhook-swap.yml'
+      - '.github/scripts/**'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +30,7 @@ permissions:
 
 concurrency:
   group: bergfest-webhook-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   AZURE_FUNCTIONAPP_PROJECT: Bergfest-Webhook/Bergfest-Webhook.csproj
@@ -48,6 +52,9 @@ jobs:
 
       - name: Test
         run: dotnet test "${{ env.WEBHOOK_TEST_PROJECT }}" --configuration Release
+
+      - name: Test production swap safeguards
+        run: bash .github/scripts/test-swap-webhook-slot.sh
 
       - name: Publish
         run: >-
@@ -107,6 +114,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: bergfest-webhook-operations
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write

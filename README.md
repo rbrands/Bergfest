@@ -91,8 +91,8 @@ application resource group:
 Then add the OIDC credentials with
 [`Add-FederatedCredentialForGitHub.ps1`](https://github.com/rbrands/cloud-admin-toolkit/blob/main/entra/Add-FederatedCredentialForGitHub.ps1).
 The infrastructure preview runs from `main`, its apply job uses the
-`infrastructure` GitHub environment, and application deployment uses the
-`staging` environment, so configure all three subjects:
+`infrastructure` GitHub environment, application deployment uses `staging`,
+and slot promotion uses `production`, so configure all four subjects:
 
 ```powershell
 .\entra\Add-FederatedCredentialForGitHub.ps1 `
@@ -117,6 +117,14 @@ The infrastructure preview runs from `main`, its apply job uses the
     -GitHubRepository 'Bergfest' `
     -GitHubEntity environment `
     -GitHubEntityValue staging `
+    -ConnectGraph
+
+.\entra\Add-FederatedCredentialForGitHub.ps1 `
+    -AppRegistrationName 'sp-bergfest-github' `
+    -GitHubOrganization 'rbrands' `
+    -GitHubRepository 'Bergfest' `
+    -GitHubEntity environment `
+    -GitHubEntityValue production `
     -ConnectGraph
 ```
 
@@ -172,7 +180,31 @@ Before the first apply, confirm that the shared plan supports Linux .NET 10 Func
 
 The Function App uses one deployment slot named `staging`. Pull requests build and test the webhook and verify the uploaded package. A push to `main`, or a manual workflow run on `main`, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
 
-`StravaEventTrigger` is disabled in staging and enabled in production using the slot-sticky `AzureWebJobs.StravaEventTrigger.Disabled` setting. The staging HTTP webhook still writes to the production queue, so use only a GET handshake for staging validation. During a slot swap, App Service temporarily applies the production setting to staging while warming it up, so the staging trigger can consume production messages before the swap completes. If simultaneous processing is unacceptable, disable the production trigger before the swap and re-enable it after the swap.
+`StravaEventTrigger` is disabled in staging and enabled in production using the slot-sticky `AzureWebJobs.StravaEventTrigger.Disabled` setting. The staging HTTP webhook still writes to the production queue, so use only a GET handshake for staging validation.
+
+To promote staging, open **Actions > Bergfest Webhook production swap**, run it
+from `main`, enter `SWAP`, and approve the `production` environment. That
+environment is restricted to `main`, requires `rbrands` as reviewer, permits
+self-approval, and disallows administrator bypass. Configure these rules before
+using this workflow in another repository.
+
+The workflow checks both slots' trigger settings, verifies that the active
+staging deployment metadata matches the current `main` revision, and checks
+the staging HTTP endpoints. It then temporarily disables the production queue
+trigger, swaps the slots, checks the production HTTP endpoints, and restores
+the trigger's previous state. If `main` changed without deploying staging,
+manually run the webhook staging deployment from `main` first. Staging
+deployments, infrastructure apply, and swaps in these workflows use a shared
+concurrency group; operations started elsewhere are not covered by it.
+Running the swap again exchanges the slots again: inspect staging before every
+run. The workflow does not change the Strava subscription.
+
+If a swap fails or is cancelled, it may already have completed and the
+production trigger may remain disabled. Inspect both slots and the
+`AzureWebJobs.StravaEventTrigger.Disabled` setting before retrying or restoring
+the previous production setting manually. A runner termination can prevent
+failure messages from appearing, so perform the same checks after an interrupted
+run.
 
 Before the workflow can deploy, run `.\setup.ps1 -GitHub` to configure the GitHub Actions OIDC identity and non-secret `BERGFEST_DEPLOYMENT_CONFIG`. The app uses the settings provisioned by Bicep, including:
 
