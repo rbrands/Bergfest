@@ -43,7 +43,12 @@ namespace Bergfest_Webhook
                 if (req.Method == "GET")
                 { 
                     string responseSerialized = ValidateSubscrption(req);
-                    return new OkObjectResult(responseSerialized);
+                    return new ContentResult
+                    {
+                        Content = responseSerialized,
+                        ContentType = "application/json",
+                        StatusCode = StatusCodes.Status200OK
+                    };
                 }
                 else if (req.Method == "POST")
                 {

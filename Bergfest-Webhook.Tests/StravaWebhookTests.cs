@@ -4,6 +4,8 @@ using Bergfest_Webhook.Utils;
 using BlazorApp.Api;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,15 +15,30 @@ namespace Bergfest_Webhook.Tests;
 
 public class StravaWebhookTests
 {
-    [Fact]
-    public async Task ValidationRequestReturnsHubChallenge()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("*/*")]
+    [InlineData("application/json")]
+    public async Task ValidationRequestReturnsJsonObject(string? accept)
     {
         var request = CreateRequest("Bergfest-Webhook", "challenge-123");
+        if (accept is not null)
+        {
+            request.Headers.Accept = accept;
+        }
+        using var services = new ServiceCollection().AddLogging().AddMvcCore().Services.BuildServiceProvider();
+        using var responseBody = new MemoryStream();
+        request.HttpContext.RequestServices = services;
+        request.HttpContext.Response.Body = responseBody;
 
         var result = await CreateWebhook().Run(request);
+        await result.ExecuteResultAsync(new ActionContext(request.HttpContext, new RouteData(), new ActionDescriptor()));
 
-        var response = Assert.IsType<OkObjectResult>(result);
-        using var document = JsonDocument.Parse(Assert.IsType<string>(response.Value));
+        Assert.Equal(StatusCodes.Status200OK, request.HttpContext.Response.StatusCode);
+        Assert.StartsWith("application/json", request.HttpContext.Response.ContentType);
+        responseBody.Position = 0;
+        using var document = await JsonDocument.ParseAsync(responseBody);
+        Assert.Equal(JsonValueKind.Object, document.RootElement.ValueKind);
         Assert.Equal("challenge-123", document.RootElement.GetProperty("hub.challenge").GetString());
     }
 

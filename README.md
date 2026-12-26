@@ -60,6 +60,17 @@ The following application settings are needed for the WebHook Azure Function (in
 - **STRAVA_SUBSCRIPTION_ID**: The id received if registering the webhook with Strava.
 For Strava-Webhooks see: [Webhook Events API](https://developers.strava.com/docs/webhooks/).
 
+To list the Strava application's current webhook subscriptions without changing
+them, fill in `StravaClientId` and `StravaClientSecret` in the ignored
+`config.ps1`, then run:
+
+```powershell
+.\Get-StravaWebhookSubscriptions.ps1
+```
+
+The script shows each subscription's ID and callback URL, or reports that no
+subscriptions were found. Keep `config.ps1` private.
+
 ## Webhook infrastructure
 
 `infra/main.bicep` provisions the Bergfest webhook Function App and one `staging` slot on an existing Linux App Service Plan from the configured central resource group. The shared plan, Key Vault and Application Insights component are referenced and never recreated.
