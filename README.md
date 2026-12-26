@@ -71,6 +71,41 @@ them, fill in `StravaClientId` and `StravaClientSecret` in the ignored
 The script shows each subscription's ID and callback URL, or reports that no
 subscriptions were found. Keep `config.ps1` private.
 
+To move the subscription to the configured production Function App:
+
+1. Deploy and swap the webhook first. Make sure `StravaSubscriptionId` in
+   `config.ps1` is the currently active ID. Preview, then run:
+
+   ```powershell
+   .\Set-StravaWebhookSubscription.ps1 -WhatIf
+   .\Set-StravaWebhookSubscription.ps1
+   ```
+
+   The script checks the production handshake, then asks for confirmation
+   before deleting the old subscription and creating the new one. Strava
+   permits one subscription per application, so events may be missed during
+   the transition. A successful registration prints the new subscription ID.
+2. Immediately set `StravaSubscriptionId` in the ignored `config.ps1` to the
+   new ID. With Azure CLI and GitHub CLI authenticated and the remaining
+   configuration complete, preview and run:
+
+   ```powershell
+   .\Update-StravaWebhookSettings.ps1 -WhatIf
+   .\Update-StravaWebhookSettings.ps1
+   ```
+
+   This checks the active Strava subscription, updates and verifies both Azure
+   slots, and runs `setup.ps1 -GitHub -Bicep` to update the GitHub Actions
+   configuration and local Bicep parameters. Updating app settings restarts
+   the slots. Do not run infrastructure deployment or a slot swap concurrently.
+
+If either script fails, read its error and run
+`.\Get-StravaWebhookSubscriptions.ps1` to check the current subscription
+before retrying. The scripts can be rerun after correcting the problem;
+registration does not replace an already-correct production callback.
+Events can fail until the new ID is configured. Verify a real event before
+deleting the old app.
+
 ## Webhook infrastructure
 
 `infra/main.bicep` provisions the Bergfest webhook Function App and one `staging` slot on an existing Linux App Service Plan from the configured central resource group. The shared plan, Key Vault and Application Insights component are referenced and never recreated.
