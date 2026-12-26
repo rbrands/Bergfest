@@ -18,6 +18,19 @@ The following diagram shows the overall architecture:
 - **Bergfest-Webhook**: A C# Azure Functions API, essentially with the Webhook to be called by Strava
 - **BackenLibrary**: Repositories (like access to Cosmos DB) to be used by "Api" and "Bergfest-Webhook"
 
+## Webhook development
+
+`Bergfest-Webhook` runs on .NET 10 with the Azure Functions isolated worker model. It still references `BackendLibrary` and `Shared` at their existing target frameworks so the webhook can be upgraded independently from the rest of the application.
+
+Use the .NET 10 SDK to build and test the webhook:
+
+```powershell
+dotnet test .\Bergfest-Webhook.Tests\Bergfest-Webhook.Tests.csproj
+dotnet publish .\Bergfest-Webhook\Bergfest-Webhook.csproj --configuration Release --output .\publish\Bergfest-Webhook
+```
+
+For local execution, provide the same application settings as below and run the project with Azure Functions Core Tools. The worker runtime must be configured as `dotnet-isolated`.
+
 The means to operate Bergfest you need: 
 - Azure Static Web App - Free Tier is good enough.
 - Cosmos DB - Free Tier is good enough.
@@ -46,4 +59,126 @@ The Webhook has to be installed as Azure Functions App.
 The following application settings are needed for the WebHook Azure Function (in addition to the settings above)
 - **STRAVA_SUBSCRIPTION_ID**: The id received if registering the webhook with Strava.
 For Strava-Webhooks see: [Webhook Events API](https://developers.strava.com/docs/webhooks/).
+
+## Webhook infrastructure
+
+`infra/main.bicep` provisions the Bergfest webhook Function App and one `staging` slot on an existing Linux App Service Plan from the configured central resource group. The shared plan, Key Vault and Application Insights component are referenced and never recreated.
+
+Copy `config.example.ps1` to the ignored `config.ps1` and complete all values there. `config.ps1` is the single source for:
+
+- Azure subscription, tenant, central and application resource groups
+- the existing App Service Plan, Key Vault and Application Insights names
+- Cosmos, Queue Storage and Strava application settings
+- Key Vault secret values
+- GitHub OIDC deployment identity and repository configuration
+
+Before running the GitHub setup, create the deployment service principal with
+[`Create-ServicePrincipalForDeployment.ps1`](https://github.com/rbrands/cloud-admin-toolkit/blob/main/entra/Create-ServicePrincipalForDeployment.ps1)
+from the [Cloud Admin Toolkit](https://github.com/rbrands/cloud-admin-toolkit).
+Run the command from a toolkit checkout and assign `Contributor` on the
+application resource group:
+
+```powershell
+.\entra\Create-ServicePrincipalForDeployment.ps1 `
+    -AppRegistrationName 'sp-bergfest-github' `
+    -SubscriptionId '<subscription-id>' `
+    -ResourceGroupName '<application-resource-group>' `
+    -Roles @('Contributor') `
+    -ConnectGraph `
+    -ConnectAzure
+```
+
+Then add the OIDC credentials with
+[`Add-FederatedCredentialForGitHub.ps1`](https://github.com/rbrands/cloud-admin-toolkit/blob/main/entra/Add-FederatedCredentialForGitHub.ps1).
+The infrastructure preview runs from `main`, its apply job uses the
+`infrastructure` GitHub environment, and application deployment uses the
+`staging` environment, so configure all three subjects:
+
+```powershell
+.\entra\Add-FederatedCredentialForGitHub.ps1 `
+    -AppRegistrationName 'sp-bergfest-github' `
+    -GitHubOrganization 'rbrands' `
+    -GitHubRepository 'Bergfest' `
+    -GitHubEntity branch `
+    -GitHubEntityValue main `
+    -ConnectGraph
+
+.\entra\Add-FederatedCredentialForGitHub.ps1 `
+    -AppRegistrationName 'sp-bergfest-github' `
+    -GitHubOrganization 'rbrands' `
+    -GitHubRepository 'Bergfest' `
+    -GitHubEntity environment `
+    -GitHubEntityValue infrastructure `
+    -ConnectGraph
+
+.\entra\Add-FederatedCredentialForGitHub.ps1 `
+    -AppRegistrationName 'sp-bergfest-github' `
+    -GitHubOrganization 'rbrands' `
+    -GitHubRepository 'Bergfest' `
+    -GitHubEntity environment `
+    -GitHubEntityValue staging `
+    -ConnectGraph
+```
+
+Copy the client ID returned by the first command into
+`AzureDeploymentClientId` in `config.ps1`. The identity must also be able to
+read the shared resources in the central resource group and create role
+assignments for the four application-specific Key Vault secrets. The existing
+deployment identity has `Contributor` on the central resource group and
+conditional `User Access Administrator` on each of those four secrets, limited
+to assigning or removing the `Key Vault Secrets User` role. These role
+assignments are managed separately from `setup.ps1`.
+
+Run the setup helper in preview mode first:
+
+```powershell
+.\setup.ps1 -All -WhatIf
+.\setup.ps1 -KeyVault
+.\setup.ps1 -Bicep
+.\setup.ps1 -GitHub
+```
+
+`-KeyVault` writes the four Bergfest-specific runtime secrets. `-Bicep` creates ignored `infra/main.local.bicepparam`. `-GitHub` writes the Actions OIDC identifiers and a non-secret deployment configuration. `-Secrets` optionally writes the same runtime configuration to local .NET user secrets.
+
+The **Bergfest infrastructure** workflow is manual and must run from `main`.
+Its default run only validates and previews Bicep. With `apply=true`, the apply
+job waits after the preview for a required reviewer of the `infrastructure`
+GitHub environment. Review the run's **Preview infrastructure** log before
+approving the pending deployment in GitHub Actions. The environment is
+restricted to `main`, requires `rbrands` as a reviewer, permits self-approval,
+and does not permit administrator bypass. Repositories using this workflow must
+configure those environment protection rules before running it.
+
+The apply job rebuilds the template and parameters and compares their hashes
+with the reviewed preview; if either differs, it fails and requires a new run.
+This does not prevent Azure resources from changing between preview and apply.
+The deployment identity and anyone with equivalent Azure access can still make
+changes outside this approval-gated job. The same preview operations can be run
+locally:
+
+```powershell
+az bicep build --file .\infra\main.bicep --outfile .\infra\main.json
+az deployment group validate --resource-group <application-resource-group> --template-file .\infra\main.bicep --parameters .\infra\main.local.bicepparam
+az deployment group what-if --resource-group <application-resource-group> --template-file .\infra\main.bicep --parameters .\infra\main.local.bicepparam
+```
+
+The application workflow uses the same GitHub OIDC identity and deploys only
+`main` to the `staging` slot, whether triggered by a push or manually. The
+`staging` GitHub environment is also restricted to the `main` branch.
+
+Before the first apply, confirm that the shared plan supports Linux .NET 10 Functions and has at least one free deployment slot. The central Key Vault must use Azure RBAC, and the deployment identity must be allowed to create secret-scoped role assignments there. The application resource group and all external dependencies must already exist.
+
+## Webhook deployment
+
+The Function App uses one deployment slot named `staging`. Pull requests only build and test the webhook. A push to `main`, or a manual workflow run on `main`, publishes the .NET 10 isolated-worker package to `staging`; there is no separate `dev` or `release` deployment.
+
+`StravaEventTrigger` is disabled in staging and enabled in production using the slot-sticky `AzureWebJobs.StravaEventTrigger.Disabled` setting. The staging HTTP webhook still writes to the production queue, so use only a GET handshake for staging validation. During a slot swap, App Service temporarily applies the production setting to staging while warming it up, so the staging trigger can consume production messages before the swap completes. If simultaneous processing is unacceptable, disable the production trigger before the swap and re-enable it after the swap.
+
+Before the workflow can deploy, run `.\setup.ps1 -GitHub` to configure the GitHub Actions OIDC identity and non-secret `BERGFEST_DEPLOYMENT_CONFIG`. The app uses the settings provisioned by Bicep, including:
+
+- `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated`
+- a .NET 10-compatible runtime
+- the application settings documented above
+
+Validate the staged `/api/GetVersion` and `/api/StravaWebhook` GET endpoints before swapping. Validate a queue event after promotion.
 

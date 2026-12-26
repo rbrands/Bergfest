@@ -2,7 +2,8 @@
     "IsEncrypted": false,
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-    "FUNCTIONS_WORKER_RUNTIME": "dotnet",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "STRAVA_EVENT_QUEUE_ACCOUNT": "UseDevelopmentStorage=true",
     "COSMOS_DB_CONNECTION_STRING": "connectionstring",
     "COSMOS_DB_DATABASE": "website",
     "COSMOS_DB_CONTAINER": "bergfest",

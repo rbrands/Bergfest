@@ -2,9 +2,8 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Azure.WebJobs;
-using Microsoft.Azure.WebJobs.Extensions.Http;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using BlazorApp.Shared;
 using Bergfest_Webhook.Utils;
@@ -34,7 +33,7 @@ namespace Bergfest_Webhook
             _stravaRepository = stravaRepository;
             _queueRepository = queueRepository;
         }   
-        [FunctionName("StravaWebhook")]
+        [Function("StravaWebhook")]
         public async Task<IActionResult> Run(
                 [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "StravaWebhook")] HttpRequest req
             )

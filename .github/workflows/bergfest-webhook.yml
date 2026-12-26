@@ -1,0 +1,106 @@
+name: Bergfest Webhook
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Bergfest-Webhook/**'
+      - 'Bergfest-Webhook.Tests/**'
+      - 'BackendLibrary/**'
+      - 'Shared/**'
+      - '.github/workflows/bergfest-webhook.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'Bergfest-Webhook/**'
+      - 'Bergfest-Webhook.Tests/**'
+      - 'BackendLibrary/**'
+      - 'Shared/**'
+      - '.github/workflows/bergfest-webhook.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bergfest-webhook-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AZURE_FUNCTIONAPP_PROJECT: Bergfest-Webhook/Bergfest-Webhook.csproj
+  WEBHOOK_TEST_PROJECT: Bergfest-Webhook.Tests/Bergfest-Webhook.Tests.csproj
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  build:
+    name: Build and test webhook
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Test
+        run: dotnet test "${{ env.WEBHOOK_TEST_PROJECT }}" --configuration Release
+
+      - name: Publish
+        run: >-
+          dotnet publish "${{ env.AZURE_FUNCTIONAPP_PROJECT }}"
+          --configuration Release
+          --output "${{ github.workspace }}/function-package"
+
+      - name: Upload function package
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bergfest-webhook-staging
+          path: function-package
+          if-no-files-found: error
+
+  deploy-staging:
+    name: Deploy staging slot
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment: staging
+    env:
+      BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download function package
+        uses: actions/download-artifact@v4
+        with:
+          name: bergfest-webhook-staging
+          path: function-package
+
+      - name: Read deployment target
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "function-app=$(jq -r '.functionAppName' <<< "$BERGFEST_DEPLOYMENT_CONFIG")" >> "$GITHUB_OUTPUT"
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.BERGFEST_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.BERGFEST_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ steps.target.outputs.function-app }}
+          slot-name: staging
+          package: function-package
