@@ -10,7 +10,7 @@
     <None Remove="local.settings.example.json" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Azure.Core" Version="1.44.1" />
+    <PackageReference Include="Azure.Core" Version="1.65.1" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.18.0" />
     <PackageReference Include="Azure.Storage.Common" Version="12.17.0" />
     <PackageReference Include="Azure.Storage.Files.Shares" Version="12.16.0" />
