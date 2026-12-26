@@ -11,20 +11,30 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: bergfest-infrastructure
   cancel-in-progress: false
 
-env:
-  BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
-
 jobs:
-  infrastructure:
-    name: Validate infrastructure
+  preview:
+    name: Validate and preview infrastructure
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
+    outputs:
+      template_hash: ${{ steps.inputs.outputs.template_hash }}
+      parameters_hash: ${{ steps.inputs.outputs.parameters_hash }}
     steps:
+      - name: Require main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Infrastructure deployments must run from main."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -45,7 +55,7 @@ jobs:
           az deployment group validate \
             --subscription "${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}" \
             --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/main.bicep \
+            --template-file infra/main.json \
             --parameters @infra/main.ci.parameters.json \
             --output none
 
@@ -57,23 +67,64 @@ jobs:
           az deployment group what-if \
             --subscription "${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}" \
             --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/main.bicep \
+            --template-file infra/main.json \
             --parameters @infra/main.ci.parameters.json \
             --result-format FullResourcePayloads
 
-      - name: Apply infrastructure
+      - name: Record reviewed deployment input hashes
         if: ${{ inputs.apply }}
+        id: inputs
         shell: bash
         run: |
           set -euo pipefail
-          RESOURCE_GROUP=$(jq -r '.appResourceGroupName' <<< "$BERGFEST_DEPLOYMENT_CONFIG")
+          echo "template_hash=$(sha256sum infra/main.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "parameters_hash=$(sha256sum infra/main.ci.parameters.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+  apply:
+    name: Apply infrastructure
+    if: ${{ inputs.apply }}
+    needs: preview
+    runs-on: ubuntu-latest
+    environment: infrastructure
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Recreate and verify reviewed deployment inputs
+        shell: bash
+        env:
+          EXPECTED_TEMPLATE_HASH: ${{ needs.preview.outputs.template_hash }}
+          EXPECTED_PARAMETERS_HASH: ${{ needs.preview.outputs.parameters_hash }}
+        run: |
+          set -euo pipefail
+          python3 infra/prepare-parameters.py
+          az bicep build --file infra/main.bicep --outfile infra/main.json
+          if [[ "$(sha256sum infra/main.json | cut -d ' ' -f 1)" != "$EXPECTED_TEMPLATE_HASH" ||
+                "$(sha256sum infra/main.ci.parameters.json | cut -d ' ' -f 1)" != "$EXPECTED_PARAMETERS_HASH" ]]; then
+            echo "::error::Deployment inputs changed since the preview. Start a new run."
+            exit 1
+          fi
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.BERGFEST_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.BERGFEST_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Apply infrastructure
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESOURCE_GROUP=$(jq -er '.parameters.appResourceGroupName.value' infra/main.ci.parameters.json)
           az deployment group create \
             --subscription "${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}" \
             --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/main.bicep \
+            --template-file infra/main.json \
             --parameters @infra/main.ci.parameters.json \
             --output none
-
-      - name: Remove generated files
-        if: always()
-        run: rm -f infra/main.ci.parameters.json infra/main.json

@@ -90,8 +90,9 @@ application resource group:
 
 Then add the OIDC credentials with
 [`Add-FederatedCredentialForGitHub.ps1`](https://github.com/rbrands/cloud-admin-toolkit/blob/main/entra/Add-FederatedCredentialForGitHub.ps1).
-The infrastructure workflow is dispatched from `main`, while application
-deployment uses the `staging` GitHub environment, so configure both subjects:
+The infrastructure preview runs from `main`, its apply job uses the
+`infrastructure` GitHub environment, and application deployment uses the
+`staging` environment, so configure all three subjects:
 
 ```powershell
 .\entra\Add-FederatedCredentialForGitHub.ps1 `
@@ -100,6 +101,14 @@ deployment uses the `staging` GitHub environment, so configure both subjects:
     -GitHubRepository 'Bergfest' `
     -GitHubEntity branch `
     -GitHubEntityValue main `
+    -ConnectGraph
+
+.\entra\Add-FederatedCredentialForGitHub.ps1 `
+    -AppRegistrationName 'sp-bergfest-github' `
+    -GitHubOrganization 'rbrands' `
+    -GitHubRepository 'Bergfest' `
+    -GitHubEntity environment `
+    -GitHubEntityValue infrastructure `
     -ConnectGraph
 
 .\entra\Add-FederatedCredentialForGitHub.ps1 `
@@ -131,7 +140,21 @@ Run the setup helper in preview mode first:
 
 `-KeyVault` writes the four Bergfest-specific runtime secrets. `-Bicep` creates ignored `infra/main.local.bicepparam`. `-GitHub` writes the Actions OIDC identifiers and a non-secret deployment configuration. `-Secrets` optionally writes the same runtime configuration to local .NET user secrets.
 
-The **Bergfest infrastructure** workflow is manual. Its default run validates and previews Bicep; only an explicit `apply=true` continues with deployment. The same operations can be run locally:
+The **Bergfest infrastructure** workflow is manual and must run from `main`.
+Its default run only validates and previews Bicep. With `apply=true`, the apply
+job waits after the preview for a required reviewer of the `infrastructure`
+GitHub environment. Review the run's **Preview infrastructure** log before
+approving the pending deployment in GitHub Actions. The environment is
+restricted to `main`, requires `rbrands` as a reviewer, permits self-approval,
+and does not permit administrator bypass. Repositories using this workflow must
+configure those environment protection rules before running it.
+
+The apply job rebuilds the template and parameters and compares their hashes
+with the reviewed preview; if either differs, it fails and requires a new run.
+This does not prevent Azure resources from changing between preview and apply.
+The deployment identity and anyone with equivalent Azure access can still make
+changes outside this approval-gated job. The same preview operations can be run
+locally:
 
 ```powershell
 az bicep build --file .\infra\main.bicep --outfile .\infra\main.json
@@ -139,7 +162,8 @@ az deployment group validate --resource-group <application-resource-group> --tem
 az deployment group what-if --resource-group <application-resource-group> --template-file .\infra\main.bicep --parameters .\infra\main.local.bicepparam
 ```
 
-Apply only after reviewing the what-if output. The application workflow uses the same GitHub OIDC configuration and deploys pushes to `main` only to the `staging` slot.
+The application workflow uses the same GitHub OIDC identity and deploys pushes
+to `main` only to the `staging` slot.
 
 Before the first apply, confirm that the shared plan supports Linux .NET 10 Functions and has at least one free deployment slot. The central Key Vault must use Azure RBAC, and the deployment identity must be allowed to create secret-scoped role assignments there. The application resource group and all external dependencies must already exist.
 
