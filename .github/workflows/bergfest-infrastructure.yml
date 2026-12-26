@@ -36,7 +36,7 @@ jobs:
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Azure login
         uses: azure/login@v3
@@ -96,7 +96,7 @@ jobs:
       BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Recreate and verify reviewed deployment inputs
         shell: bash
