@@ -1,0 +1,79 @@
+name: Bergfest infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply after validation and reviewed what-if'
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: bergfest-infrastructure
+  cancel-in-progress: false
+
+env:
+  BERGFEST_DEPLOYMENT_CONFIG: ${{ secrets.BERGFEST_DEPLOYMENT_CONFIG }}
+
+jobs:
+  infrastructure:
+    name: Validate infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.BERGFEST_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.BERGFEST_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and validate Bicep
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 infra/prepare-parameters.py
+          az bicep build --file infra/main.bicep --outfile infra/main.json
+          RESOURCE_GROUP=$(jq -r '.appResourceGroupName' <<< "$BERGFEST_DEPLOYMENT_CONFIG")
+          az deployment group validate \
+            --subscription "${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}" \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters @infra/main.ci.parameters.json \
+            --output none
+
+      - name: Preview infrastructure
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESOURCE_GROUP=$(jq -r '.appResourceGroupName' <<< "$BERGFEST_DEPLOYMENT_CONFIG")
+          az deployment group what-if \
+            --subscription "${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}" \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters @infra/main.ci.parameters.json \
+            --result-format FullResourcePayloads
+
+      - name: Apply infrastructure
+        if: ${{ inputs.apply }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESOURCE_GROUP=$(jq -r '.appResourceGroupName' <<< "$BERGFEST_DEPLOYMENT_CONFIG")
+          az deployment group create \
+            --subscription "${{ secrets.BERGFEST_AZURE_SUBSCRIPTION_ID }}" \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters @infra/main.ci.parameters.json \
+            --output none
+
+      - name: Remove generated files
+        if: always()
+        run: rm -f infra/main.ci.parameters.json infra/main.json

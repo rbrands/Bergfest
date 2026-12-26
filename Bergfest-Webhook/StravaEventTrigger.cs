@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.Azure.WebJobs;
 using System.Collections.Generic;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using BlazorApp.Shared;
@@ -43,7 +43,7 @@ namespace Bergfest_Webhook
             _flurlClient = flurlClientFactory.Get(STRAVA_API_ENDPOINT);
         }
 
-        [FunctionName("StravaEventTrigger")]
+        [Function("StravaEventTrigger")]
         public async Task Run([QueueTrigger("%STRAVA_EVENT_QUEUE%", Connection = "AzureWebJobsStorage")]string myQueueItem)
         {
             try

@@ -343,6 +343,13 @@ healthchecksdb
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# Local Azure deployment configuration
+/config.ps1
+/infra/main.local.bicepparam
+/infra/main.ci.parameters.json
+/infra/main.json
+/.setup-secrets-*/
 /test-results/
 /playwright-report/
 /playwright/.cache/
